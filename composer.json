@@ -14,9 +14,10 @@
         "qr",
         "webhook",
         "laravel",
-        "woocommerce"
+        "riel",
+        "payment gateway"
     ],
-    "homepage": "https://khqrpay.dev",
+    "homepage": "https://khqrpay.dev/guides/khqr-api-php-laravel",
     "license": "MIT",
     "authors": [
         {
@@ -25,7 +26,9 @@
         }
     ],
     "support": {
-        "docs": "https://khqrpay.dev/docs"
+        "docs": "https://khqrpay.dev/docs",
+        "source": "https://github.com/khqrpay-dev/khqrpay-php",
+        "issues": "https://github.com/khqrpay-dev/khqrpay-php/issues"
     },
     "require": {
         "php": ">=7.4",
