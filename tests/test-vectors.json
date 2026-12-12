@@ -86,6 +86,13 @@
       "header": "t=1793750400,v1=e282dfa0a885e031b042eaf851be1a6cddf8efda16eca19f36839480eba97892",
       "now": 1793750400,
       "valid": true
+    },
+    {
+      "name": "late converted payment after monitoring gap",
+      "body": "{\"id\":\"evt_contract\",\"type\":\"payment.completed\",\"livemode\":false,\"created\":\"2026-11-04T00:00:00.000Z\",\"data\":{\"payment\":{\"id\":\"pay_contract\",\"status\":\"paid\",\"amount\":\"67520\",\"currency\":\"KHR\",\"requested_amount\":\"16.88\",\"requested_currency\":\"USD\",\"settlement_amount\":\"67520\",\"settlement_currency\":\"KHR\",\"conversion_rate\":4000,\"reference_id\":\"INV-2048\",\"metadata\":{\"cart\":\"sample\"},\"approved_at\":\"2026-11-04T00:00:00.000Z\",\"late\":true,\"monitoring_gap\":true}}}",
+      "header": "t=1793750400,v1=4c76e7db5bdc4d27e78e133ccd9c0f3e966de61df824292463aac117f100af68",
+      "now": 1793750400,
+      "valid": true
     }
   ],
   "createRequest": {
@@ -130,5 +137,57 @@
       "error": "invalid_request",
       "message": "amount is required"
     }
+  },
+  "convertedPayment": {
+    "id": "pay_contract",
+    "object": "payment",
+    "livemode": false,
+    "status": "paid",
+    "amount": "67520",
+    "currency": "KHR",
+    "requested_amount": "16.88",
+    "requested_currency": "USD",
+    "settlement_amount": "67520",
+    "settlement_currency": "KHR",
+    "conversion_rate": 4000,
+    "reference_id": "INV-2048",
+    "metadata": {
+      "cart": "sample"
+    },
+    "qr_string": "fixture",
+    "checkout_url": "https://khqrpay.dev/pay/pay_contract",
+    "approved_at": "2026-11-04T00:00:00.000Z",
+    "scanned_at": null,
+    "created_at": "2026-11-03T23:56:00.000Z",
+    "expires_at": "2026-11-03T23:59:00.000Z",
+    "monitoring_gap": true
+  },
+  "listResponse": {
+    "object": "list",
+    "data": [
+      {
+        "id": "pay_contract",
+        "object": "payment",
+        "livemode": false,
+        "status": "paid",
+        "amount": "67520",
+        "currency": "KHR",
+        "requested_amount": "16.88",
+        "requested_currency": "USD",
+        "settlement_amount": "67520",
+        "settlement_currency": "KHR",
+        "conversion_rate": 4000,
+        "reference_id": "INV-2048",
+        "qr_string": "fixture",
+        "checkout_url": "https://khqrpay.dev/pay/pay_contract",
+        "approved_at": "2026-11-04T00:00:00.000Z",
+        "scanned_at": null,
+        "created_at": "2026-11-03T23:56:00.000Z",
+        "expires_at": "2026-11-03T23:59:00.000Z",
+        "monitoring_gap": true
+      }
+    ],
+    "has_more": false,
+    "next_cursor": null
   }
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3 (2026-12-12)
+
+- Updated Laravel and plain PHP webhook examples to record a verified payment and its event together, with manual review for order conflicts.
+- Added shared tests for USD to KHR conversion, list responses and a late approval after a monitoring gap.
+
 ## 0.1.2 (2026-11-19)
 
 - Package details only: the source moved to github.com/khqrpay-dev/khqrpay-php (the old address redirects), the package’s homepage is its Laravel guide, and its keywords name what it does (riel, payment gateway) and no longer list WooCommerce. No code changes.

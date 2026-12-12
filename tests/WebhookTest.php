@@ -35,7 +35,8 @@ final class WebhookTest extends TestCase
 
     public function testEveryVectorIsCovered(): void
     {
-        $this->assertCount(12, self::cases());
+        $this->assertCount(count(self::vectors()['cases']), self::cases());
+        $this->assertArrayHasKey('late converted payment after monitoring gap', self::cases());
     }
 
     /**

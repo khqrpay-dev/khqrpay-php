@@ -76,7 +76,7 @@ do {
 $usage = $khqrpay->usage->retrieve(); // plan, limit, used, remaining, period_start, period_end
 ```
 
-Unset or `null` list params are left out of the query string.
+Unset or `null` list params are left out of the query string. On Free, a connected ABA account can also have a monthly `free_link` allowance with its own `limit`, `used`, `remaining` and `period_end`. It is shared by Free accounts using that ABA account.
 
 ## Verify a webhook
 
@@ -86,7 +86,17 @@ KHQRPay sends `payment.completed`, `payment.scanned`, `payment.expired` and `pay
 
 `Webhook::verify()` returns `true` or `false` and never throws. `Webhook::constructEvent()` verifies, then returns the parsed event, or throws `KHQRPayError` with the code `invalid_signature` and status 400. Both reject a timestamp more than 5 minutes off. Neither needs your API key, only the endpoint’s `whsec_` signing secret.
 
-Deliveries can repeat. Deduplicate on the event’s `id`, and answer with a 2xx quickly.
+Before redirecting, save the payment ID with the order, its expected total and currency, and the store that created it. Keep the mapping for each checkout attempt so a late approval can still be matched.
+
+The examples below call `recordPaymentOnce`, a function you provide in your application. Have it complete these steps in one database transaction.
+
+1. Record the event ID with a unique constraint, lock the order for the stored payment ID and check the reference and store. A retry of a committed event can return success immediately.
+2. Compare the order total with `requested_amount` and `requested_currency` when both are present. Otherwise use `amount` and `currency`. Compare exact decimal values or integer minor units.
+3. For a matching paid payment on an eligible unpaid order, record the payment ID and queue fulfillment once. Another event for that same payment must have no further effect. Save missing orders, changed totals, a second payment, and cancelled, refunded or held orders for manual review.
+
+A `payment.completed` webhook with `data.payment.late: true` can arrive after expiry. Apply the same order checks before shipping. A later expiry event must never undo a payment. If `monitoring_gap` is true and payment is uncertain, verify the deposit in ABA before collecting again. See [late payments](https://khqrpay.dev/docs/webhooks#late).
+
+Respond with 2xx after the transaction commits, including for a recorded review. Return 5xx on a temporary failure so the live delivery can retry. Test deliveries get one attempt and can be resent manually.
 
 ### Laravel
 
@@ -95,7 +105,8 @@ Read the body with `$request->getContent()`, never `$request->all()`:
 ```php
 // routes/web.php
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use KHQRPay\KHQRPayError;
 use KHQRPay\Webhook;
 
@@ -115,12 +126,10 @@ Route::post('/webhooks/khqrpay', function (Request $request) {
         return response()->noContent();
     }
 
-    // Handle each event once, however many times it arrives.
-    if (Cache::add('khqrpay-event:' . $event['id'], true, now()->addDay())) {
-        $payment = $event['data']['payment'];
-        if ($event['type'] === 'payment.completed') {
-            // Mark the order $payment['reference_id'] as paid.
-        }
+    if ($event['type'] === 'payment.completed' && $event['data']['payment']['status'] === 'paid') {
+        DB::transaction(function () use ($event) {
+            recordPaymentOnce($event['id'], $event['data']['payment']);
+        });
     }
 
     return response()->noContent();
@@ -164,17 +173,24 @@ require __DIR__ . '/vendor/autoload.php';
 $payload = file_get_contents('php://input');
 $signature = $_SERVER['HTTP_X_KHQRPAY_SIGNATURE'] ?? '';
 
-if (!\KHQRPay\Webhook::verify($payload, $signature, getenv('KHQRPAY_WEBHOOK_SECRET'))) {
+try {
+    $event = \KHQRPay\Webhook::constructEvent($payload, $signature, getenv('KHQRPAY_WEBHOOK_SECRET'));
+} catch (\KHQRPay\KHQRPayError $e) {
     http_response_code(400);
-    exit('Invalid signature');
+    exit('Invalid webhook');
 }
-
-$event = json_decode($payload, true);
 if (($event['test'] ?? false) === true || ($event['livemode'] ?? false) !== true) {
     http_response_code(200); // a test event or test-mode payment: nothing to fulfil
     exit;
 }
-// Deduplicate on $event['id'], then handle $event['type'].
+if ($event['type'] === 'payment.completed' && $event['data']['payment']['status'] === 'paid') {
+    try {
+        recordPaymentOnce($event['id'], $event['data']['payment']); // opens and commits its own transaction
+    } catch (Throwable $e) {
+        http_response_code(503);
+        exit;
+    }
+}
 
 http_response_code(200);
 ```
@@ -198,11 +214,12 @@ Every failed call throws `\KHQRPay\KHQRPayError`, which extends `\RuntimeExcepti
 | `getStatus()` | The HTTP status, or 0 when no response arrived |
 | `getRetryAfter()` | Seconds from the `Retry-After` header, or `null` |
 
-The SDK adds three codes of its own:
+The SDK also reports these errors.
 
 - `network_error`: KHQRPay couldn’t be reached, or the request timed out. The status is 0.
 - `invalid_response`: the body wasn’t the JSON we expected, such as an HTML error page from a proxy.
-- `invalid_signature`: a webhook failed `constructEvent()`.
+- `invalid_signature` means the webhook signature check failed.
+- `invalid_payload` means a signed webhook body was not a JSON object.
 
 The SDK never retries by itself. On 429, 500, 502 and 503, and on `network_error`, it’s safe to retry with the same idempotency key, after `Retry-After` when it’s set:
 
@@ -241,7 +258,7 @@ $test->payments->simulate($payment['id'], 'scanned');
 $paid = $test->payments->simulate($payment['id'], 'paid'); // sends payment.completed
 ```
 
-The statuses are `scanned`, `paid`, `expired` and `failed`. A live key gets an error.
+To test late approval, simulate `expired` and then `paid` on a new test payment. Use a separate staging endpoint that accepts signed test-mode payments and never ships real orders. The `failed` state is final. Simulations require a test key.
 
 ## Guide
 
