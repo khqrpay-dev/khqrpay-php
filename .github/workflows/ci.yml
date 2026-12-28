@@ -19,6 +19,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Require the development lockfile
+        run: |
+          git ls-files --error-unmatch composer.lock
+          test -s composer.lock
+
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
@@ -26,14 +31,14 @@ jobs:
           coverage: none
           tools: composer:v2
 
-      - name: Validate composer.json
-        run: composer validate --strict
+      - name: Validate the manifest and lockfile
+        run: composer validate --strict --no-plugins
 
       - name: Lint
         run: find src tests -name '*.php' -print0 | xargs -0 -n1 php -l
 
-      - name: Install dependencies
-        run: composer update --no-interaction --no-progress --prefer-dist
+      - name: Install locked dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist --no-plugins --no-scripts
 
       - name: Run tests
         run: vendor/bin/phpunit

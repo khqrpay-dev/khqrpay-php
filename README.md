@@ -266,12 +266,17 @@ For a full walkthrough, with checkout, webhooks and order updates in Laravel, re
 
 ## Development
 
+Use a Git checkout and Composer 2. The repository's `composer.lock` pins PHPUnit and its dependencies for development and CI. Applications that install the SDK manage their own dependencies.
+
 ```bash
-composer install
+composer validate --strict --no-plugins
+composer install --no-plugins --no-scripts
 vendor/bin/phpunit
 ```
 
 The tests run every case in `tests/test-vectors.json`, and send real HTTP requests to a local `php -S` server.
+
+For a planned dependency update, run `composer update --no-plugins --no-scripts` on PHP 7.4. Review and commit the lockfile changes. Check the same lockfile on PHP 7.4, 8.1 and 8.3 before merging.
 
 ## Using your own HTTP layer
 
